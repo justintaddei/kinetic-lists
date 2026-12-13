@@ -3,6 +3,108 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export type Database = {
   public: {
     Tables: {
+      basket_items: {
+        Row: {
+          basket_id: string;
+          household_id: string;
+          id: string;
+          item_id: string;
+          quantity: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          basket_id: string;
+          household_id: string;
+          id?: string;
+          item_id: string;
+          quantity?: number;
+        };
+        Update: {
+          basket_id?: string;
+          household_id?: string;
+          id?: string;
+          item_id?: string;
+          quantity?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "basket_items_basket_id_fkey";
+            columns: ["basket_id"];
+            isOneToOne: false;
+            referencedRelation: "baskets";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "basket_items_basket_id_fkey";
+            columns: ["basket_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["basket_id"];
+          },
+          {
+            foreignKeyName: "basket_items_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "basket_items_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "basket_items_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["item_id"];
+          },
+        ];
+      };
+      baskets: {
+        Row: {
+          household_id: string;
+          id: string;
+          store_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          household_id: string;
+          id?: string;
+          store_id: string;
+        };
+        Update: {
+          household_id?: string;
+          id?: string;
+          store_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "baskets_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "baskets_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["store_id"];
+          },
+          {
+            foreignKeyName: "baskets_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       household_members: {
         Row: {
           display_name: string;
@@ -38,7 +140,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           id?: string;
-          name: string;
+          name?: string;
         };
         Update: {
           id?: string;
@@ -51,17 +153,20 @@ export type Database = {
           household_id: string;
           id: string;
           name: string;
+          status: string;
         };
         ComputedFields: never;
         Insert: {
           household_id: string;
           id?: string;
           name: string;
+          status?: string;
         };
         Update: {
           household_id?: string;
           id?: string;
           name?: string;
+          status?: string;
         };
         Relationships: [
           {
@@ -70,6 +175,104 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "households";
             referencedColumns: ["id"];
+          },
+        ];
+      };
+      ledger_entries: {
+        Row: {
+          created_at: string;
+          household_id: string;
+          id: string;
+          store_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          household_id: string;
+          id?: string;
+          store_id: string;
+        };
+        Update: {
+          created_at?: string;
+          household_id?: string;
+          id?: string;
+          store_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ledger_entries_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ledger_entries_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["store_id"];
+          },
+          {
+            foreignKeyName: "ledger_entries_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ledger_entry_items: {
+        Row: {
+          entry_id: string;
+          household_id: string;
+          id: string;
+          item_id: string;
+          quantity: number;
+        };
+        ComputedFields: never;
+        Insert: {
+          entry_id: string;
+          household_id: string;
+          id?: string;
+          item_id: string;
+          quantity?: number;
+        };
+        Update: {
+          entry_id?: string;
+          household_id?: string;
+          id?: string;
+          item_id?: string;
+          quantity?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ledger_entry_items_entry_id_fkey";
+            columns: ["entry_id"];
+            isOneToOne: false;
+            referencedRelation: "ledger_entries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ledger_entry_items_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ledger_entry_items_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ledger_entry_items_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["item_id"];
           },
         ];
       };
@@ -107,6 +310,13 @@ export type Database = {
             isOneToOne: false;
             referencedRelation: "items";
             referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "list_items_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["item_id"];
           },
           {
             foreignKeyName: "list_items_list_id_fkey";
@@ -179,6 +389,68 @@ export type Database = {
             foreignKeyName: "locations_store_id_fkey";
             columns: ["store_id"];
             isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["store_id"];
+          },
+          {
+            foreignKeyName: "locations_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "stores";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      store_item_tags: {
+        Row: {
+          household_id: string;
+          item_id: string;
+          store_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          household_id: string;
+          item_id: string;
+          store_id: string;
+        };
+        Update: {
+          household_id?: string;
+          item_id?: string;
+          store_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "store_item_tags_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "store_item_tags_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "store_item_tags_item_id_fkey";
+            columns: ["item_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["item_id"];
+          },
+          {
+            foreignKeyName: "store_item_tags_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
+            referencedRelation: "primary_list";
+            referencedColumns: ["store_id"];
+          },
+          {
+            foreignKeyName: "store_item_tags_store_id_fkey";
+            columns: ["store_id"];
+            isOneToOne: false;
             referencedRelation: "stores";
             referencedColumns: ["id"];
           },
@@ -213,7 +485,28 @@ export type Database = {
       };
     };
     Views: {
-      [_ in never]: never;
+      primary_list: {
+        Row: {
+          basket_id: string | null;
+          household_id: string;
+          item_id: string;
+          item_name: string;
+          item_status: string;
+          quantity: number | null;
+          store_id: string | null;
+          store_name: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "items_household_id_fkey";
+            columns: ["household_id"];
+            isOneToOne: false;
+            referencedRelation: "households";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
     };
     Functions: {
       nearby_stores: {

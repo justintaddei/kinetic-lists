@@ -10,6 +10,17 @@ export default withNuxt(
     ignores: ['app/types/database.types.ts']
   },
   {
+    rules: {
+      'vue/html-self-closing': ['error', {
+        html: {
+          normal: 'always',
+          void: 'always',
+          component: 'always'
+        },
+        svg: 'always',
+        math: 'always'
+      }]
+    },
     settings: {
       'better-tailwindcss': {
         entryPoint: 'app/assets/css/main.css',

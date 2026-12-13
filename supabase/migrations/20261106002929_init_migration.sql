@@ -4,6 +4,31 @@ CREATE SCHEMA "private";
 
 CREATE EXTENSION "postgis" SCHEMA "extensions";
 
+CREATE TABLE "public"."basket_items" (
+  "id"           uuid    NOT NULL DEFAULT gen_random_uuid(),
+  "household_id" uuid    NOT NULL,
+  "item_id"      uuid    NOT NULL,
+  "basket_id"    uuid    NOT NULL,
+  "quantity"     integer NOT NULL DEFAULT 1,
+  CONSTRAINT "basket_items_pkey" PRIMARY KEY (id),
+  CONSTRAINT "basket_items_quantity_is_positive" CHECK ((quantity > 0)),
+  CONSTRAINT "basket_items_unique" UNIQUE (item_id, basket_id)
+);
+
+ALTER TABLE "public"."basket_items"
+  ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE "public"."baskets" (
+  "id"           uuid NOT NULL DEFAULT gen_random_uuid(),
+  "household_id" uuid NOT NULL,
+  "store_id"     uuid NOT NULL,
+  CONSTRAINT "baskets_pkey" PRIMARY KEY (id),
+  CONSTRAINT "baskets_store_unique" UNIQUE (store_id, household_id)
+);
+
+ALTER TABLE "public"."baskets"
+  ENABLE ROW LEVEL SECURITY;
+
 CREATE TABLE "public"."household_members" (
   "household_id" uuid NOT NULL,
   "user_id"      uuid NOT NULL,
@@ -19,7 +44,7 @@ REVOKE ALL ON TABLE "public"."household_members" FROM "anon";
 
 CREATE TABLE "public"."households" (
   "id"   uuid NOT NULL DEFAULT gen_random_uuid(),
-  "name" text NOT NULL,
+  "name" text NOT NULL DEFAULT 'My Household'::text,
   CONSTRAINT "households_name_length_check" CHECK (((char_length(name) > 0) AND (char_length(name) <= 50))),
   CONSTRAINT "households_pkey" PRIMARY KEY (id)
 );
@@ -31,11 +56,38 @@ CREATE TABLE "public"."items" (
   "id"           uuid NOT NULL DEFAULT gen_random_uuid(),
   "household_id" uuid NOT NULL,
   "name"         text NOT NULL,
+  "status"       text NOT NULL DEFAULT 'needed'::text,
   CONSTRAINT "items_name_valid_length_check" CHECK (((char_length(name) > 0) AND (char_length(name) < 50))),
-  CONSTRAINT "items_pkey" PRIMARY KEY (id)
+  CONSTRAINT "items_pkey" PRIMARY KEY (id),
+  CONSTRAINT "items_status_valid_check" CHECK ((status = ANY (ARRAY['needed'::text, 'collected'::text, 'not-needed'::text])))
 );
 
 ALTER TABLE "public"."items"
+  ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE "public"."ledger_entries" (
+  "id"           uuid                        NOT NULL DEFAULT gen_random_uuid(),
+  "household_id" uuid                        NOT NULL,
+  "store_id"     uuid                        NOT NULL,
+  "created_at"   timestamp without time zone NOT NULL DEFAULT now(),
+  CONSTRAINT "ledger_entries_pkey" PRIMARY KEY (id)
+);
+
+ALTER TABLE "public"."ledger_entries"
+  ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE "public"."ledger_entry_items" (
+  "id"           uuid    NOT NULL DEFAULT gen_random_uuid(),
+  "household_id" uuid    NOT NULL,
+  "item_id"      uuid    NOT NULL,
+  "entry_id"     uuid    NOT NULL,
+  "quantity"     integer NOT NULL DEFAULT 1,
+  CONSTRAINT "ledger_entry_items_pkey" PRIMARY KEY (id),
+  CONSTRAINT "ledger_entry_items_quantity_is_positive" CHECK ((quantity > 0)),
+  CONSTRAINT "ledger_entry_items_unique" UNIQUE (item_id, entry_id)
+);
+
+ALTER TABLE "public"."ledger_entry_items"
   ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE "public"."list_items" (
@@ -71,6 +123,16 @@ CREATE TABLE "public"."locations" (
 );
 
 ALTER TABLE "public"."locations"
+  ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE "public"."store_item_tags" (
+  "household_id" uuid NOT NULL,
+  "store_id"     uuid NOT NULL,
+  "item_id"      uuid NOT NULL,
+  CONSTRAINT "store_item_tags_pkey" PRIMARY KEY (household_id, store_id, item_id)
+);
+
+ALTER TABLE "public"."store_item_tags"
   ENABLE ROW LEVEL SECURITY;
 
 CREATE TABLE "public"."stores" (
@@ -154,26 +216,52 @@ CREATE OR REPLACE FUNCTION public.nearby_stores (
 select
   s.id,
   s.name,
-  st_distance(s.location, cast(st_point(lng, lat) as geography)) as distance_m
+  st_distance(l.location, cast(st_point(lng, lat) as geography)) as distance_m
 from
   stores as s
+join
+  locations as l on l.store_id = s.id
 where
   st_dwithin(
-    s.location,
+    l.location,
     cast(st_point(lng, lat) as geography),
-    radius_m + least(accuracy, 100) + least(coalesce(s.accuracy_m, 0), 100)
+    radius_m + least(accuracy, 100) + least(coalesce(l.accuracy_m, 0), 100)
   )
 order by distance_m;
 $function$;
 
+ALTER TABLE "public"."basket_items"
+  ADD CONSTRAINT "basket_items_basket_id_fkey" FOREIGN KEY (basket_id) REFERENCES public.baskets(id) ON DELETE CASCADE;
+
 ALTER TABLE "public"."household_members"
   ADD CONSTRAINT "household_members_user_id_fkey" FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."basket_items"
+  ADD CONSTRAINT "basket_items_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."baskets"
+  ADD CONSTRAINT "baskets_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
 
 ALTER TABLE "public"."household_members"
   ADD CONSTRAINT "household_members_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
 
 ALTER TABLE "public"."items"
   ADD CONSTRAINT "items_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."basket_items"
+  ADD CONSTRAINT "basket_items_item_id_fkey" FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."ledger_entries"
+  ADD CONSTRAINT "ledger_entries_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."ledger_entry_items"
+  ADD CONSTRAINT "ledger_entry_items_entry_id_fkey" FOREIGN KEY (entry_id) REFERENCES public.ledger_entries(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."ledger_entry_items"
+  ADD CONSTRAINT "ledger_entry_items_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."ledger_entry_items"
+  ADD CONSTRAINT "ledger_entry_items_item_id_fkey" FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE CASCADE;
 
 ALTER TABLE "public"."list_items"
   ADD CONSTRAINT "list_items_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
@@ -190,11 +278,26 @@ ALTER TABLE "public"."list_items"
 ALTER TABLE "public"."locations"
   ADD CONSTRAINT "locations_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
 
+ALTER TABLE "public"."store_item_tags"
+  ADD CONSTRAINT "store_item_tags_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."store_item_tags"
+  ADD CONSTRAINT "store_item_tags_item_id_fkey" FOREIGN KEY (item_id) REFERENCES public.items(id) ON DELETE CASCADE;
+
 ALTER TABLE "public"."stores"
   ADD CONSTRAINT "stores_household_id_fkey" FOREIGN KEY (household_id) REFERENCES public.households(id) ON DELETE CASCADE;
 
+ALTER TABLE "public"."baskets"
+  ADD CONSTRAINT "baskets_store_id_fkey" FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."ledger_entries"
+  ADD CONSTRAINT "ledger_entries_store_id_fkey" FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
 ALTER TABLE "public"."locations"
   ADD CONSTRAINT "locations_store_id_fkey" FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
+
+ALTER TABLE "public"."store_item_tags"
+  ADD CONSTRAINT "store_item_tags_store_id_fkey" FOREIGN KEY (store_id) REFERENCES public.stores(id) ON DELETE CASCADE;
 
 CREATE INDEX locations_location_idx ON public.locations USING gist (location);
 
@@ -202,6 +305,18 @@ CREATE TRIGGER on_auth_user_created
   AFTER INSERT ON auth.users
   FOR EACH ROW
   EXECUTE FUNCTION private.handle_new_auth_user();
+
+CREATE POLICY "User's own basket_items" ON "public"."basket_items"
+  FOR ALL
+  TO PUBLIC
+  USING (private.is_member(household_id))
+  WITH CHECK (private.is_member(household_id));
+
+CREATE POLICY "User's own baskets" ON "public"."baskets"
+  FOR ALL
+  TO PUBLIC
+  USING (private.is_member(household_id))
+  WITH CHECK (private.is_member(household_id));
 
 CREATE POLICY "household_members_read_by_member" ON "public"."household_members"
   FOR SELECT
@@ -229,6 +344,18 @@ CREATE POLICY "User's' own items" ON "public"."items"
   TO "authenticated"
   USING (private.is_member(household_id));
 
+CREATE POLICY "User's own ledger_entries" ON "public"."ledger_entries"
+  FOR ALL
+  TO PUBLIC
+  USING (private.is_member(household_id))
+  WITH CHECK (private.is_member(household_id));
+
+CREATE POLICY "User's own ledger_entry_items" ON "public"."ledger_entry_items"
+  FOR ALL
+  TO PUBLIC
+  USING (private.is_member(household_id))
+  WITH CHECK (private.is_member(household_id));
+
 CREATE POLICY "User's own list_items" ON "public"."list_items"
   FOR ALL
   TO PUBLIC
@@ -242,6 +369,12 @@ CREATE POLICY "User's own lists" ON "public"."lists"
   WITH CHECK (private.is_member(household_id));
 
 CREATE POLICY "User's own locations" ON "public"."locations"
+  FOR ALL
+  TO PUBLIC
+  USING (private.is_member(household_id))
+  WITH CHECK (private.is_member(household_id));
+
+CREATE POLICY "User's own store item tags" ON "public"."store_item_tags"
   FOR ALL
   TO PUBLIC
   USING (private.is_member(household_id))
@@ -273,6 +406,22 @@ GRANT EXECUTE ON FUNCTION "public"."nearby_stores"(double precision, double prec
 
 GRANT USAGE ON SCHEMA "private" TO "authenticated", "supabase_auth_admin";
 
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."basket_items" TO "anon", "authenticated";
+
+REVOKE ALL ON TABLE "public"."basket_items" FROM "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."basket_items" TO "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."basket_items" TO "service_role";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."baskets" TO "anon", "authenticated";
+
+REVOKE ALL ON TABLE "public"."baskets" FROM "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."baskets" TO "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."baskets" TO "service_role";
+
 REVOKE ALL ON TABLE "public"."household_members" FROM "authenticated";
 
 GRANT MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."household_members" TO "authenticated";
@@ -301,6 +450,22 @@ GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."items" TO "service_role";
 
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ledger_entries" TO "anon", "authenticated";
+
+REVOKE ALL ON TABLE "public"."ledger_entries" FROM "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ledger_entries" TO "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ledger_entries" TO "service_role";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ledger_entry_items" TO "anon", "authenticated";
+
+REVOKE ALL ON TABLE "public"."ledger_entry_items" FROM "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ledger_entry_items" TO "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."ledger_entry_items" TO "service_role";
+
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."list_items" TO "anon", "authenticated";
 
 REVOKE ALL ON TABLE "public"."list_items" FROM "postgres";
@@ -324,6 +489,14 @@ REVOKE ALL ON TABLE "public"."locations" FROM "postgres";
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."locations" TO "postgres";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."locations" TO "service_role";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."store_item_tags" TO "anon", "authenticated";
+
+REVOKE ALL ON TABLE "public"."store_item_tags" FROM "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."store_item_tags" TO "postgres";
+
+GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."store_item_tags" TO "service_role";
 
 GRANT DELETE, INSERT, MAINTAIN, REFERENCES, SELECT, TRIGGER, TRUNCATE, UPDATE ON TABLE "public"."stores" TO "anon", "authenticated";
 

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 const user = useUser()
+
+console.log('user :>>', user?.value?.user_metadata?.avatar_url)
 </script>
 
 <template>
@@ -9,11 +11,11 @@ const user = useUser()
   >
     <NuxtLink
       to="/"
-      aria-label="Home"
+      aria-label="Needed at this location"
       exact-active-class="text-highlighted!"
       class="flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-accented hover:text-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <UIcon class="size-5" name="lucide:notebook-text" />
+      <UIcon class="size-5" name="lucide:store" />
     </NuxtLink>
     <NuxtLink
       to="/edit"
@@ -23,14 +25,17 @@ const user = useUser()
     >
       <UIcon class="size-5" name="lucide:notebook-pen" />
     </NuxtLink>
-    <NuxtLink
+    <!-- <NuxtLink
       to="/profile"
       aria-label="Profile"
       exact-active-class="text-highlighted!"
       class="flex size-11 items-center justify-center rounded-full text-muted transition-colors hover:bg-accented hover:text-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
     >
-      <UUser v-if="user" :avatar="user.avatar" />
+      <UAvatar
+        v-if="user?.user_metadata?.avatar_url"
+        :src="user.user_metadata.avatar_url"
+      />
       <UIcon v-else class="size-5" name="lucide:circle-user-round" />
-    </NuxtLink>
+    </NuxtLink> -->
   </nav>
 </template>

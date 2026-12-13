@@ -4,7 +4,9 @@ create table public.items (
   id uuid primary key default gen_random_uuid(),
   household_id uuid not null references public.households (id) on delete cascade,
   name text not null,
-  constraint items_name_valid_length_check check (char_length(name) > 0 and char_length(name) < 50)
+  constraint items_name_valid_length_check check (char_length(name) > 0 and char_length(name) < 50),
+  status text not null default 'needed',
+  constraint items_status_valid_check check (status in ('needed', 'collected', 'not-needed'))
 );
 
 alter table public.items

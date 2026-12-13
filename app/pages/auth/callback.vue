@@ -2,7 +2,7 @@
 // GitHub redirects here with `?code=...`. The @supabase/ssr client exchanges that
 // code for a session (PKCE verifier lives in a cookie), then we send the user on.
 const redirect = useSupabaseCookieRedirect()
-const target = redirect.pluck() || '/todos'
+const target = redirect.pluck() || '/'
 
 await navigateTo(target, { replace: true })
 </script>

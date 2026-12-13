@@ -18,14 +18,16 @@ as $$
 select
   s.id,
   s.name,
-  st_distance(s.location, cast(st_point(lng, lat) as geography)) as distance_m
+  st_distance(l.location, cast(st_point(lng, lat) as geography)) as distance_m
 from
   stores as s
+join
+  locations as l on l.store_id = s.id
 where
   st_dwithin(
-    s.location,
+    l.location,
     cast(st_point(lng, lat) as geography),
-    radius_m + least(accuracy, 100) + least(coalesce(s.accuracy_m, 0), 100)
+    radius_m + least(accuracy, 100) + least(coalesce(l.accuracy_m, 0), 100)
   )
 order by distance_m;
 $$;
