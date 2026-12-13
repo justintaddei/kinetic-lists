@@ -2,10 +2,10 @@
 export default defineNuxtConfig({
   modules: [
     '@nuxt/eslint',
-    '@nuxt/ui',
     '@nuxt/image',
     '@vueuse/nuxt/module',
-    '@nuxtjs/supabase'
+    '@nuxtjs/supabase',
+    '@nuxt/fonts'
   ],
 
   devtools: {
